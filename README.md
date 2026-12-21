@@ -23,3 +23,5 @@ running and supports WebSockets. In Render, create a new Blueprint from this
 repository and apply the `neon-drift` service. Once it is live, share its
 `onrender.com` URL; players can create a room and invite each other with its
 code or invite link. A Render account and a paid Starter service are required.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/jmekon3129/neon-drift)
