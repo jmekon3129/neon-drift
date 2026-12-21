@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Neon Drift</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark"></span>NEON DRIFT</div>
+        <div class="status">
+          <span id="statusText">READY</span>
+          <button id="soundButton" class="icon-button" aria-label="Toggle sound">SOUND ON</button>
+        </div>
+      </header>
+
+      <section class="stage" id="stage">
+        <canvas id="game" aria-label="Neon Drift arcade game"></canvas>
+
+        <div class="hud">
+          <div class="hud-block">
+            <span class="hud-label">SCORE</span>
+            <strong id="score">000000</strong>
+          </div>
+          <div class="hud-block hud-right">
+            <span class="hud-label">BEST</span>
+            <strong id="best">000000</strong>
+          </div>
+        </div>
+
+        <div class="speed"><span id="speedText">1.0X</span></div>
+
+        <div class="overlay active" id="overlay">
+          <div class="overlay-card">
+            <p class="eyebrow">SURVIVAL ARCADE</p>
+            <h1 id="overlayTitle">NEON<br />DRIFT</h1>
+            <p id="overlayMessage">Thread the void. Collect cores.<br />Do not hit the red.</p>
+            <button id="startButton" class="start-button">START RUN <span>↗</span></button>
+            <div class="controls">
+              <span><b>WASD</b> / <b>ARROWS</b> MOVE</span>
+              <span><b>SHIFT</b> DASH</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
