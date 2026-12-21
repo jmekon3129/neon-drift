@@ -38,10 +38,25 @@
             <h1 id="overlayTitle">NEON<br />DRIFT</h1>
             <p id="overlayMessage">Thread the void. Collect cores.<br />Do not hit the red.</p>
             <button id="startButton" class="start-button">START RUN <span>↗</span></button>
+            <div class="multiplayer">
+              <button id="createRoomButton" class="secondary-button">CREATE ROOM</button>
+              <div class="join-row">
+                <input id="roomCodeInput" maxlength="5" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code" />
+                <button id="joinRoomButton" class="secondary-button">JOIN</button>
+              </div>
+              <div id="roomPanel" class="room-panel" hidden>
+                <span class="room-label">ROOM CODE</span>
+                <strong id="roomCodeDisplay"></strong>
+                <button id="copyRoomButton" class="copy-button" disabled>COPY INVITE LINK</button>
+                <span id="roomStatus" class="room-status">Waiting for another pilot…</span>
+                <button id="startRoomButton" class="start-button room-start" disabled>START TOGETHER <span>↗</span></button>
+              </div>
+            </div>
             <div class="controls">
               <span><b>WASD</b> / <b>ARROWS</b> MOVE</span>
               <span><b>SHIFT</b> DASH</span>
             </div>
+            <span class="login-note">NO ACCOUNT OR GITHUB LOGIN REQUIRED</span>
           </div>
         </div>
       </section>

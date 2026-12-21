@@ -1,2 +1,25 @@
-# neon-drift
-A fast neon survival arcade game for the browser.
+# Neon Drift
+
+Neon Drift is a browser survival arcade game with two-player online rooms.
+Create a room, share its five-character code or invite link, then start a run
+once the other pilot joins. Both pilots share the same hazards and cores. No
+account or GitHub login is required to play.
+
+## Run locally
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 server.py
+```
+
+Open `http://localhost:4173`. To let another player join, host the server on a
+public HTTPS service that supports WebSockets and share its URL. GitHub Pages
+can host the static files but cannot run the multiplayer room server.
+
+## Deploy on Render
+
+The included `render.yaml` configures a Render Starter web service, which stays
+running and supports WebSockets. In Render, create a new Blueprint from this
+repository and apply the `neon-drift` service. Once it is live, share its
+`onrender.com` URL; players can create a room and invite each other with its
+code or invite link. A Render account and a paid Starter service are required.

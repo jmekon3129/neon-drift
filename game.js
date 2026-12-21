@@ -10,6 +10,14 @@ const bestEl = document.getElementById("best");
 const speedText = document.getElementById("speedText");
 const statusText = document.getElementById("statusText");
 const soundButton = document.getElementById("soundButton");
+const createRoomButton = document.getElementById("createRoomButton");
+const roomCodeInput = document.getElementById("roomCodeInput");
+const joinRoomButton = document.getElementById("joinRoomButton");
+const roomPanel = document.getElementById("roomPanel");
+const roomCodeDisplay = document.getElementById("roomCodeDisplay");
+const roomStatus = document.getElementById("roomStatus");
+const copyRoomButton = document.getElementById("copyRoomButton");
+const startRoomButton = document.getElementById("startRoomButton");
 
 let w = 0;
 let h = 0;
@@ -25,6 +33,16 @@ let coreTimer = 0;
 let shake = 0;
 let flash = 0;
 let audioCtx = null;
+const multiplayer = {
+  socket: null,
+  room: null,
+  playerId: null,
+  role: null,
+  remotePlayers: {},
+  remoteArena: null,
+  sawRemotePlayerAlive: false,
+  lastSend: 0
+};
 
 const keys = new Set();
 const pointer = { active: false, x: 0, y: 0 };
@@ -84,6 +102,15 @@ function reset() {
 }
 
 function startGame() {
+  if (multiplayer.room) {
+    roomStatus.textContent = "The host starts the shared run.";
+    return;
+  }
+  startSoloRun();
+}
+
+function startSoloRun() {
+  clearMultiplayer();
   reset();
   running = true;
   lastTime = performance.now();
@@ -94,6 +121,7 @@ function startGame() {
 
 function endGame() {
   running = false;
+  sendPlayerState();
   if (score > best) {
     best = Math.floor(score);
     localStorage.setItem("neonDriftBest", String(best));
@@ -132,7 +160,14 @@ function spawnEnemy() {
   if (side === 2) { x = Math.random() * w; y = h + 30; }
   if (side === 3) { x = -30; y = Math.random() * h; }
 
-  const angle = Math.atan2(player.y - y, player.x - x);
+  const targets = [
+    { x: player.x, y: player.y },
+    ...Object.values(multiplayer.remotePlayers)
+      .filter(remote => remote.alive)
+      .map(remote => ({ x: remote.x * w, y: remote.y * h }))
+  ];
+  const target = targets[Math.floor(Math.random() * targets.length)];
+  const angle = Math.atan2(target.y - y, target.x - x);
   const r = 7 + Math.random() * 8;
   const speed = 85 + difficulty * 115 + Math.random() * 45;
   enemies.push({
@@ -148,6 +183,7 @@ function spawnEnemy() {
 function spawnCore() {
   const margin = 40;
   cores.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     x: margin + Math.random() * (w - margin * 2),
     y: margin + Math.random() * (h - margin * 2),
     r: 7,
@@ -173,23 +209,52 @@ function burst(x, y, color, count = 12) {
 }
 
 function update(dt) {
-  elapsed += dt;
+  const sharedArena = multiplayer.role === "guest" && multiplayer.remoteArena;
+  if (sharedArena) {
+    elapsed = multiplayer.remoteArena.elapsed;
+    enemies.splice(0, enemies.length, ...multiplayer.remoteArena.enemies.map(enemy => ({
+      ...enemy,
+      x: enemy.x * w,
+      y: enemy.y * h,
+      r: enemy.r * Math.min(w, h),
+      vx: enemy.vx * w,
+      vy: enemy.vy * h
+    })));
+    cores.splice(0, cores.length, ...multiplayer.remoteArena.cores.map(core => ({
+      ...core,
+      x: core.x * w,
+      y: core.y * h,
+      r: core.r * Math.min(w, h)
+    })));
+  } else {
+    elapsed += dt;
+  }
   const difficulty = Math.min(elapsed / 45, 1);
   const speedMultiplier = 1 + difficulty * 0.8;
   speedText.textContent = `${speedMultiplier.toFixed(1)}X`;
   score += dt * (10 + difficulty * 20);
   updateHud();
+  if (performance.now() - multiplayer.lastSend > 70) sendPlayerState();
 
-  spawnTimer -= dt;
-  if (spawnTimer <= 0) {
-    spawnEnemy();
-    spawnTimer = Math.max(0.23, 0.72 - difficulty * 0.38) * (0.72 + Math.random() * 0.55);
+  const remotePlayers = Object.values(multiplayer.remotePlayers);
+  if (remotePlayers.some(remote => remote.alive)) multiplayer.sawRemotePlayerAlive = true;
+  else if (multiplayer.sawRemotePlayerAlive) {
+    endGame();
+    return;
   }
 
-  coreTimer -= dt;
-  if (coreTimer <= 0) {
-    if (cores.length < 3) spawnCore();
-    coreTimer = 2.2 + Math.random() * 2.2;
+  if (!sharedArena) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEnemy();
+      spawnTimer = Math.max(0.23, 0.72 - difficulty * 0.38) * (0.72 + Math.random() * 0.55);
+    }
+
+    coreTimer -= dt;
+    if (coreTimer <= 0) {
+      if (cores.length < 3) spawnCore();
+      coreTimer = 2.2 + Math.random() * 2.2;
+    }
   }
 
   let ax = 0;
@@ -239,10 +304,12 @@ function update(dt) {
 
   for (let i = enemies.length - 1; i >= 0; i--) {
     const enemy = enemies[i];
-    enemy.life += dt;
-    enemy.angle += enemy.spin * dt;
-    enemy.x += enemy.vx * dt * (1 + difficulty * 0.12);
-    enemy.y += enemy.vy * dt * (1 + difficulty * 0.12);
+    if (!sharedArena) {
+      enemy.life += dt;
+      enemy.angle += enemy.spin * dt;
+      enemy.x += enemy.vx * dt * (1 + difficulty * 0.12);
+      enemy.y += enemy.vy * dt * (1 + difficulty * 0.12);
+    }
     if (enemy.x < -100 || enemy.x > w + 100 || enemy.y < -100 || enemy.y > h + 100) {
       enemies.splice(i, 1);
       continue;
@@ -259,13 +326,16 @@ function update(dt) {
 
   for (let i = cores.length - 1; i >= 0; i--) {
     const core = cores[i];
-    core.life += dt;
-    core.pulse += dt * 4;
+    if (!sharedArena) {
+      core.life += dt;
+      core.pulse += dt * 4;
+    }
     const dist = Math.hypot(player.x - core.x, player.y - core.y);
     if (dist < player.r + core.r + 4) {
       score += 150;
       burst(core.x, core.y, "#52d7ff", 18);
       cores.splice(i, 1);
+      sendCollect(core.id);
       tone(680 + Math.random() * 180, 0.08, "sine", 0.025);
     }
   }
@@ -365,6 +435,30 @@ function draw() {
     ctx.restore();
   });
 
+  Object.values(multiplayer.remotePlayers).forEach(remote => {
+    if (remote.alive === false || !Number.isFinite(remote.x) || !Number.isFinite(remote.y)) return;
+    const x = remote.x * w;
+    const y = remote.y * h;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.translate(x, y);
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#b36bff";
+    ctx.fillStyle = "#e8d2ff";
+    ctx.beginPath();
+    ctx.moveTo(13, 0);
+    ctx.lineTo(-8, 7);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-8, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#caa1ff";
+    ctx.font = "700 10px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(remote.name || "PILOT 2", x, y - 16);
+  });
+
   ctx.save();
   ctx.translate(player.x, player.y);
   if (player.dash > 0) ctx.rotate(Math.atan2(player.vy, player.vx));
@@ -406,13 +500,161 @@ function loop(time) {
   requestAnimationFrame(loop);
 }
 
+function connectRoom(action, code = "") {
+  if (multiplayer.socket) {
+    multiplayer.socket.close();
+  }
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${scheme}//${location.host}`);
+  multiplayer.socket = socket;
+  multiplayer.role = action === "create" ? "host" : "guest";
+  roomStatus.textContent = "Connecting…";
+  roomPanel.hidden = false;
+  createRoomButton.hidden = true;
+  document.querySelector(".join-row").hidden = true;
+
+  socket.addEventListener("open", () => {
+    socket.send(JSON.stringify({
+      type: action,
+      code,
+      name: action === "create" ? "HOST" : "GUEST"
+    }));
+  });
+
+  socket.addEventListener("message", event => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch {
+      roomStatus.textContent = "Received an invalid room update.";
+      return;
+    }
+    if (message.type === "room") {
+      multiplayer.room = message.code;
+      multiplayer.playerId = message.playerId;
+      multiplayer.remotePlayers = message.players || {};
+      if (message.arena) multiplayer.remoteArena = message.arena;
+      roomCodeDisplay.textContent = message.code;
+      copyRoomButton.disabled = false;
+      roomStatus.textContent = Object.keys(multiplayer.remotePlayers).length
+        ? "Pilot connected. Host can start."
+        : "Waiting for another pilot…";
+      startRoomButton.disabled = multiplayer.role !== "host" || Object.keys(multiplayer.remotePlayers).length === 0;
+      if (message.started) beginRoomRun();
+    } else if (message.type === "players") {
+      multiplayer.remotePlayers = message.players || {};
+      if (message.arena) multiplayer.remoteArena = message.arena;
+      const count = Object.keys(multiplayer.remotePlayers).length + 1;
+      roomStatus.textContent = count > 1 ? "Pilot connected. Host can start." : "Pilot left. Waiting…";
+      startRoomButton.disabled = multiplayer.role !== "host" || count < 2;
+    } else if (message.type === "collect") {
+      const index = cores.findIndex(core => core.id === message.id);
+      if (index >= 0) {
+        const [core] = cores.splice(index, 1);
+        score += 150;
+        burst(core.x, core.y, "#52d7ff", 18);
+        updateHud();
+      }
+    } else if (message.type === "start") {
+      beginRoomRun();
+    } else if (message.type === "error") {
+      roomStatus.textContent = message.message;
+      multiplayer.room = null;
+      roomPanel.hidden = true;
+      socket.close();
+      createRoomButton.hidden = false;
+      document.querySelector(".join-row").hidden = false;
+    }
+  });
+
+  socket.addEventListener("close", () => {
+    if (multiplayer.socket !== socket) return;
+    if (multiplayer.room && !running) roomStatus.textContent = "Connection lost. Try again.";
+  });
+  socket.addEventListener("error", () => {
+    roomStatus.textContent = "Cannot connect to the game server.";
+    roomPanel.hidden = true;
+    createRoomButton.hidden = false;
+    document.querySelector(".join-row").hidden = false;
+  });
+}
+
+function beginRoomRun() {
+  reset();
+  multiplayer.sawRemotePlayerAlive = false;
+  running = true;
+  lastTime = performance.now();
+  overlay.classList.remove("active");
+  statusText.textContent = "ROOM LIVE";
+  tone(220, 0.06, "sine", 0.03);
+}
+
+function sendPlayerState() {
+  const socket = multiplayer.socket;
+  if (!socket || socket.readyState !== WebSocket.OPEN || !multiplayer.room) return;
+  multiplayer.lastSend = performance.now();
+  socket.send(JSON.stringify({
+    type: "state",
+    x: w ? player.x / w : 0.5,
+    y: h ? player.y / h : 0.68,
+    score: Math.floor(score),
+    alive: running,
+    arena: multiplayer.role === "host" ? {
+      elapsed,
+      enemies: enemies.map(enemy => ({
+        x: enemy.x / w,
+        y: enemy.y / h,
+        r: enemy.r / Math.min(w, h),
+        vx: enemy.vx / w,
+        vy: enemy.vy / h,
+        angle: enemy.angle,
+        spin: enemy.spin,
+        life: enemy.life
+      })),
+      cores: cores.map(core => ({
+        id: core.id,
+        x: core.x / w,
+        y: core.y / h,
+        r: core.r / Math.min(w, h),
+        life: core.life,
+        pulse: core.pulse
+      }))
+    } : undefined
+  }));
+}
+
+function sendCollect(id) {
+  const socket = multiplayer.socket;
+  if (socket?.readyState === WebSocket.OPEN && id) {
+    socket.send(JSON.stringify({ type: "collect", id }));
+  }
+}
+
+function clearMultiplayer() {
+  if (multiplayer.socket) {
+    multiplayer.socket.close();
+    multiplayer.socket = null;
+  }
+  multiplayer.room = null;
+  multiplayer.playerId = null;
+  multiplayer.remotePlayers = {};
+  multiplayer.remoteArena = null;
+  multiplayer.sawRemotePlayerAlive = false;
+  multiplayer.role = null;
+  roomPanel.hidden = true;
+  createRoomButton.hidden = false;
+  document.querySelector(".join-row").hidden = false;
+  startRoomButton.disabled = true;
+  copyRoomButton.disabled = true;
+}
+
 window.addEventListener("resize", resize);
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
   if (["arrowleft", "arrowright", "arrowup", "arrowdown", " ", "shift"].includes(key)) event.preventDefault();
   keys.add(key);
   if ((key === "shift" || key === " ") && running) activateDash();
-  if (key === "enter" && !running) startGame();
+  if (key === "enter" && !running && !multiplayer.room) startGame();
 });
 window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
 
@@ -452,6 +694,36 @@ stage.addEventListener("pointermove", event => {
 window.addEventListener("pointerup", () => pointer.active = false);
 
 startButton.addEventListener("click", startGame);
+createRoomButton.addEventListener("click", () => connectRoom("create"));
+joinRoomButton.addEventListener("click", () => {
+  const code = roomCodeInput.value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{5}$/.test(code)) {
+    roomCodeInput.setCustomValidity("Enter a 5-character room code.");
+    roomCodeInput.reportValidity();
+    return;
+  }
+  roomCodeInput.setCustomValidity("");
+  connectRoom("join", code);
+});
+roomCodeInput.addEventListener("input", () => {
+  roomCodeInput.value = roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  roomCodeInput.setCustomValidity("");
+});
+startRoomButton.addEventListener("click", () => {
+  if (multiplayer.role !== "host" || !multiplayer.room) return;
+  multiplayer.socket.send(JSON.stringify({ type: "start" }));
+});
+copyRoomButton.addEventListener("click", async () => {
+  const invite = new URL(location.href);
+  invite.searchParams.set("room", multiplayer.room);
+  try {
+    await navigator.clipboard.writeText(invite.toString());
+    copyRoomButton.textContent = "LINK COPIED";
+    setTimeout(() => copyRoomButton.textContent = "COPY INVITE LINK", 1500);
+  } catch {
+    roomStatus.textContent = `Share code ${multiplayer.room} with your friend.`;
+  }
+});
 soundButton.addEventListener("click", () => {
   soundOn = !soundOn;
   soundButton.textContent = soundOn ? "SOUND ON" : "SOUND OFF";
@@ -459,4 +731,9 @@ soundButton.addEventListener("click", () => {
 
 resize();
 window.addEventListener("load", resize);
+const inviteCode = new URLSearchParams(location.search).get("room");
+if (inviteCode && /^[A-Z0-9]{5}$/i.test(inviteCode)) {
+  roomCodeInput.value = inviteCode.toUpperCase();
+  setTimeout(() => joinRoomButton.click(), 0);
+}
 requestAnimationFrame(loop);
