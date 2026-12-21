@@ -87,6 +87,10 @@ body {
 }
 .hud-block { display: flex; flex-direction: column; gap: 3px; }
 .hud-right { text-align: right; }
+.health-block { align-items: center; }
+.health-icons { display: flex; gap: 5px; height: 26px; align-items: center; }
+.heart { color: #ff5274; font-size: 19px; line-height: 1; text-shadow: 0 0 12px rgba(255, 49, 88, .45); transition: color .18s ease, transform .18s ease; }
+.heart.is-lost { color: #3a4657; text-shadow: none; transform: scale(.85); }
 .hud-label { color: #7f91a6; font-size: 9px; letter-spacing: .24em; font-weight: 800; }
 .hud strong {
   font-size: clamp(18px, 2vw, 26px);

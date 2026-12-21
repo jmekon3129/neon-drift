@@ -7,6 +7,9 @@ const overlayMessage = document.getElementById("overlayMessage");
 const startButton = document.getElementById("startButton");
 const scoreEl = document.getElementById("score");
 const bestEl = document.getElementById("best");
+const healthEl = document.getElementById("health");
+const heartOne = document.getElementById("heartOne");
+const heartTwo = document.getElementById("heartTwo");
 const speedText = document.getElementById("speedText");
 const statusText = document.getElementById("statusText");
 const soundButton = document.getElementById("soundButton");
@@ -27,6 +30,7 @@ let soundOn = true;
 let lastTime = 0;
 let elapsed = 0;
 let score = 0;
+let lives = 2;
 let best = Number(localStorage.getItem("neonDriftBest") || 0);
 let spawnTimer = 0;
 let coreTimer = 0;
@@ -83,6 +87,7 @@ function formatScore(value) {
 function reset() {
   elapsed = 0;
   score = 0;
+  lives = 2;
   spawnTimer = 0.5;
   coreTimer = 1.2;
   shake = 0;
@@ -319,8 +324,14 @@ function update(dt) {
       shake = 12;
       flash = 0.6;
       burst(player.x, player.y, "#ff3158", 28);
-      endGame();
-      return;
+      lives--;
+      player.invulnerable = 1.1;
+      updateHud();
+      tone(110, 0.12, "sawtooth", 0.025);
+      if (lives <= 0) {
+        endGame();
+        return;
+      }
     }
   }
 
@@ -490,6 +501,9 @@ function draw() {
 
 function updateHud() {
   scoreEl.textContent = formatScore(score);
+  heartOne.classList.toggle("is-lost", lives < 1);
+  heartTwo.classList.toggle("is-lost", lives < 2);
+  healthEl.setAttribute("aria-label", `${lives} ${lives === 1 ? "heart" : "hearts"} remaining`);
 }
 
 function loop(time) {
