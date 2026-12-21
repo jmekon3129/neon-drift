@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Start Neon Drift</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #e9f2ff; background: #070a12; }
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; }
+      main { width: min(560px, 100%); padding: 36px; border: 1px solid #203348; background: #0c111d; }
+      .eyebrow { color: #52d7ff; font-size: 11px; font-weight: 800; letter-spacing: .24em; }
+      h1 { margin: 10px 0; font-size: clamp(36px, 8vw, 58px); line-height: .95; font-style: italic; }
+      p, li { color: #a3b2c4; line-height: 1.65; }
+      ol { padding-left: 22px; }
+      code { color: #d7efff; background: #172235; padding: 2px 6px; }
+      .button { display: inline-block; margin: 8px 8px 8px 0; padding: 13px 18px; background: #52d7ff; color: #07121a; text-decoration: none; font-weight: 800; letter-spacing: .08em; }
+      .secondary { border: 1px solid #38526a; background: transparent; color: #c2d4e5; }
+      small { display: block; margin-top: 20px; color: #718198; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">NEON DRIFT · MULTIPLAYER</p>
+      <h1>READY TO<br />DRIFT?</h1>
+      <p>Start the small game server first, then open the game in your browser. No account or login is needed.</p>
+      <ol>
+        <li>Extract all files from this ZIP into one folder.</li>
+        <li>Install Python 3 if it is not already installed.</li>
+        <li>Run <code>start-neon-drift.bat</code> on Windows, or run <code>./start-neon-drift.sh</code> on macOS/Linux.</li>
+        <li>Keep the server window open while playing.</li>
+      </ol>
+      <a class="button" href="http://localhost:4173/">OPEN THE GAME</a>
+      <a class="button secondary" href="README.md">FULL README</a>
+      <small>Invite a second player with a room code. For internet play, the server must be reachable by that player; a local download alone does not host it online.</small>
+    </main>
+  </body>
+</html>
