@@ -163,8 +163,9 @@ body {
   display: block;
   margin-top: 5px;
   color: var(--cyan);
-  font-size: 22px;
-  line-height: 1;
+  font-size: 48px;
+  font-weight: 900;
+  line-height: .8;
   animation: retry-bob 1s ease-in-out infinite alternate;
 }
 @keyframes retry-bob { to { transform: translateY(4px); } }
