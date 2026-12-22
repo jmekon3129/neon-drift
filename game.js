@@ -133,7 +133,7 @@ function endGame() {
   }
   bestEl.textContent = formatScore(best);
   overlayTitle.innerHTML = "RUN<br />OVER";
-  overlayMessage.innerHTML = `Score ${formatScore(score)} · Best ${formatScore(best)}<br />The void remembers.`;
+  overlayMessage.innerHTML = `Score ${formatScore(score)} · Best ${formatScore(best)}<br />Good try, wanna try again?<br /><span class="retry-arrow" aria-hidden="true">↓</span>`;
   startButton.innerHTML = "RUN AGAIN <span>↗</span>";
   overlay.classList.add("active");
   statusText.textContent = "DOWN";

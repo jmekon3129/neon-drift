@@ -159,6 +159,15 @@ body {
   font-size: 13px;
   margin: 26px 0 22px;
 }
+.retry-arrow {
+  display: block;
+  margin-top: 5px;
+  color: var(--cyan);
+  font-size: 22px;
+  line-height: 1;
+  animation: retry-bob 1s ease-in-out infinite alternate;
+}
+@keyframes retry-bob { to { transform: translateY(4px); } }
 .start-button {
   height: 54px;
   min-width: 210px;
