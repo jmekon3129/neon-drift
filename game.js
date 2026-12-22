@@ -37,6 +37,9 @@ let coreTimer = 0;
 let shake = 0;
 let flash = 0;
 let audioCtx = null;
+let musicInterval = null;
+let musicStep = 0;
+let snareNoise = null;
 const multiplayer = {
   socket: null,
   room: null,
@@ -122,10 +125,12 @@ function startSoloRun() {
   overlay.classList.remove("active");
   statusText.textContent = "LIVE";
   tone(220, 0.06, "sine", 0.03);
+  startMusic();
 }
 
 function endGame() {
   running = false;
+  stopMusic();
   sendPlayerState();
   if (score > best) {
     best = Math.floor(score);
@@ -137,7 +142,7 @@ function endGame() {
   startButton.innerHTML = "RUN AGAIN <span>↗</span>";
   overlay.classList.add("active");
   statusText.textContent = "DOWN";
-  tone(70, 0.24, "sawtooth", 0.035);
+  playGameOverSound();
 }
 
 function tone(frequency, duration, type = "sine", volume = 0.02) {
@@ -153,6 +158,124 @@ function tone(frequency, duration, type = "sine", volume = 0.02) {
     osc.connect(gain).connect(audioCtx.destination);
     osc.start();
     osc.stop(audioCtx.currentTime + duration);
+  } catch (_) {}
+}
+
+function playMusicStep() {
+  if (!soundOn || !running || !audioCtx) return;
+
+  const notes = [392, 392, 587, 784, 659, 587, 523, 659, 440, 440, 659, 880, 784, 659, 587, 784];
+  const now = audioCtx.currentTime;
+  const frequency = notes[musicStep % notes.length];
+  const oscillator = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  oscillator.type = "sawtooth";
+  oscillator.frequency.setValueAtTime(frequency, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.012, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+  oscillator.connect(gain).connect(audioCtx.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.18);
+
+  if (musicStep % 2 === 0) {
+    const bassNotes = [98, 98, 73.42, 73.42, 110, 110, 82.41, 82.41];
+    const bass = audioCtx.createOscillator();
+    const bassGain = audioCtx.createGain();
+    bass.type = "square";
+    bass.frequency.setValueAtTime(bassNotes[Math.floor(musicStep / 2) % bassNotes.length], now);
+    bassGain.gain.setValueAtTime(0.0001, now);
+    bassGain.gain.exponentialRampToValueAtTime(0.018, now + 0.01);
+    bassGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    bass.connect(bassGain).connect(audioCtx.destination);
+    bass.start(now);
+    bass.stop(now + 0.19);
+    playKick(now);
+  }
+
+  if ([2, 6].includes(musicStep % 8)) playSnare(now);
+  musicStep++;
+}
+
+function playKick(now) {
+  const kick = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  kick.type = "sine";
+  kick.frequency.setValueAtTime(145, now);
+  kick.frequency.exponentialRampToValueAtTime(48, now + 0.13);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.07, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+  kick.connect(gain).connect(audioCtx.destination);
+  kick.start(now);
+  kick.stop(now + 0.16);
+}
+
+function playSnare(now) {
+  if (!snareNoise) {
+    const length = Math.floor(audioCtx.sampleRate * 0.12);
+    snareNoise = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+    const samples = snareNoise.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  const snare = audioCtx.createBufferSource();
+  const filter = audioCtx.createBiquadFilter();
+  const gain = audioCtx.createGain();
+  snare.buffer = snareNoise;
+  filter.type = "highpass";
+  filter.frequency.setValueAtTime(1400, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.024, now + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+  snare.connect(filter).connect(gain).connect(audioCtx.destination);
+  snare.start(now);
+  snare.stop(now + 0.12);
+}
+
+function startMusic() {
+  if (!soundOn || !running || musicInterval) return;
+  if (!audioCtx) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    audioCtx = new AudioContextConstructor();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  musicStep = 0;
+  playMusicStep();
+  musicInterval = window.setInterval(playMusicStep, 190);
+}
+
+function stopMusic() {
+  if (musicInterval) {
+    window.clearInterval(musicInterval);
+    musicInterval = null;
+  }
+}
+
+function playGameOverSound() {
+  if (!soundOn) return;
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const notes = [
+      { frequency: 392, start: 0, duration: 0.16 },
+      { frequency: 330, start: 0.2, duration: 0.16 },
+      { frequency: 220, start: 0.44, duration: 0.42 }
+    ];
+    notes.forEach(note => {
+      const oscillator = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const start = now + note.start;
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(note.frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.035, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
+      oscillator.connect(gain).connect(audioCtx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + note.duration + 0.02);
+    });
   } catch (_) {}
 }
 
@@ -601,6 +724,7 @@ function beginRoomRun() {
   overlay.classList.remove("active");
   statusText.textContent = "ROOM LIVE";
   tone(220, 0.06, "sine", 0.03);
+  startMusic();
 }
 
 function sendPlayerState() {
@@ -741,6 +865,8 @@ copyRoomButton.addEventListener("click", async () => {
 soundButton.addEventListener("click", () => {
   soundOn = !soundOn;
   soundButton.textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+  if (soundOn && running) startMusic();
+  else stopMusic();
 });
 
 resize();
